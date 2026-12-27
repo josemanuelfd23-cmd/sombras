@@ -2,10 +2,10 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Sombras de Nosotros — Tatiana</title>
 <style>
-  * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; }
+  * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
   body {
     background: #0a0a1a;
     display: flex;
@@ -14,6 +14,8 @@
     min-height: 100vh;
     font-family: 'Georgia', 'Times New Roman', serif;
     color: #f0e6d0;
+    touch-action: none;
+    overflow: hidden;
   }
   #game-container {
     position: relative;
@@ -22,7 +24,7 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 12px;
+    gap: 8px;
   }
   canvas {
     display: block;
@@ -52,10 +54,60 @@
   .heart.empty { color: #3a2a3a; text-shadow: none; }
   .hud-label { color: #b8a8c8; font-size: 13px; }
   .hud-value { color: #ffd98a; font-weight: bold; text-shadow: 0 0 10px rgba(255, 200, 100, 0.3); }
+
+  /* ================= CONTROLES TÁCTILES ================= */
+  #touch-controls {
+    display: none;
+    position: fixed;
+    bottom: 10px;
+    left: 0;
+    right: 0;
+    justify-content: space-between;
+    align-items: flex-end;
+    padding: 0 18px;
+    z-index: 50;
+    pointer-events: none;
+  }
+  #touch-controls.visible { display: flex; }
+  .dpad {
+    display: grid;
+    grid-template-columns: 56px 56px 56px;
+    grid-template-rows: 56px 56px 56px;
+    gap: 4px;
+    pointer-events: auto;
+  }
+  .dpad-btn {
+    background: rgba(40, 30, 70, 0.85);
+    border: 2px solid rgba(255, 200, 100, 0.45);
+    border-radius: 12px;
+    color: #ffd98a;
+    font-size: 26px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    cursor: pointer;
+    touch-action: none;
+    user-select: none;
+    box-shadow: 0 0 14px rgba(100, 60, 180, 0.4);
+    transition: transform 0.08s, background 0.1s;
+  }
+  .dpad-btn:active, .dpad-btn.pressed {
+    background: rgba(120, 80, 200, 0.95);
+    transform: scale(0.93);
+    box-shadow: 0 0 22px rgba(255, 200, 100, 0.5);
+  }
+  .dpad-btn.up { grid-column: 2; grid-row: 1; }
+  .dpad-btn.left { grid-column: 1; grid-row: 2; }
+  .dpad-btn.right { grid-column: 3; grid-row: 2; }
+  .dpad-btn.down { grid-column: 2; grid-row: 3; }
+  .dpad-center { grid-column: 2; grid-row: 2; background: transparent; border: none; box-shadow: none; }
+
+  /* ================= OVERLAYS ================= */
   .overlay {
     position: fixed; inset: 0; background: rgba(8, 6, 18, 0.93);
     display: flex; flex-direction: column; justify-content: center; align-items: center;
-    z-index: 100; padding: 30px; text-align: center; backdrop-filter: blur(6px);
+    z-index: 100; padding: 20px; text-align: center; backdrop-filter: blur(6px);
+    overflow-y: auto;
   }
   .overlay.hidden { display: none; }
   .overlay h1 { font-size: 38px; color: #ffd98a; text-shadow: 0 0 30px rgba(255, 200, 100, 0.4); margin-bottom: 10px; letter-spacing: 3px; }
@@ -89,6 +141,8 @@
     .overlay h1 { font-size: 26px; } .overlay h2 { font-size: 18px; }
     .overlay p, .overlay .msg { font-size: 14px; } .overlay button { padding: 12px 28px; font-size: 15px; }
     #hud { font-size: 12px; padding: 5px 10px; } .foto-placeholder { height: 180px; font-size: 16px; }
+    .dpad { grid-template-columns: 50px 50px 50px; grid-template-rows: 50px 50px 50px; }
+    .dpad-btn { font-size: 22px; }
   }
 </style>
 </head>
@@ -102,6 +156,17 @@
   </div>
 </div>
 
+<!-- CONTROLES TÁCTILES -->
+<div id="touch-controls">
+  <div class="dpad">
+    <div class="dpad-btn up" data-dir="up">▲</div>
+    <div class="dpad-btn left" data-dir="left">◀</div>
+    <div class="dpad-center"></div>
+    <div class="dpad-btn right" data-dir="right">▶</div>
+    <div class="dpad-btn down" data-dir="down">▼</div>
+  </div>
+</div>
+
 <div id="overlay-instructions" class="overlay">
   <h1>Tatiana ❤️</h1>
   <h2>Sombras de Nosotros</h2>
@@ -112,6 +177,7 @@
     <div><span>Monstruos</span> Te quitan vidas</div>
     <div><span>Puerta</span> Salida (se abre con recuerdos)</div>
   </div>
+  <p style="font-size:13px; color:#9a8ab8; margin-top:-10px;">En celular usa el D-pad de abajo. En PC usa flechas o WASD.</p>
   <button id="btn-start">Comenzar</button>
 </div>
 
@@ -128,7 +194,6 @@
   <button id="btn-retry">Reintentar etapa</button>
 </div>
 
-<!-- OVERLAY FINAL: ESCENA DEL REENCUENTRO -->
 <div id="overlay-final" class="overlay hidden">
   <h1>Sombras de Nosotros</h1>
   <canvas id="canvas-final" width="600" height="360"></canvas>
@@ -138,7 +203,7 @@
 
 <script>
 /* ============================================================================
-   SOMBRAS DE NOSOTROS — Juego narrativo top-down
+   SOMBRAS DE NOSOTROS — Juego narrativo top-down con controles táctiles
    ============================================================================ */
 
 // ======================== CONSTANTES ========================
@@ -319,25 +384,27 @@ const STAGES = [
 ];
 
 // ======================== DATOS NARRATIVOS ========================
+// IMPORTANTE: La carpeta se llama "Fotos" (con F mayúscula) en GitHub.
+// Por eso las rutas usan "Fotos/..." con F mayúscula.
 const STAGE_DATA = [
   {
-    foto: "fotos/Imagen1.jpg",
+    foto: "Fotos/Imagen1.jpg",
     mensaje: "El día que comenzó todo. No sabía que una mirada podía cambiar el rumbo de tantas cosas. Ahí estabas tú, y el mundo, por primera vez, pareció tener sentido."
   },
   {
-    foto: "fotos/Imagen2.jpg",
+    foto: "Fotos/Imagen2.jpg",
     mensaje: "Nuestro día en la presa. Ese día el agua era un rumor y tú, una certeza. Me quedé mirándote hablar y pensé: ojalá nunca se acabe esta tarde."
   },
   {
-    foto: "fotos/Imagen3.jpg",
+    foto: "Fotos/Imagen3.jpg",
     mensaje: "Nuestro reencuentro. Después de tanto tiempo, volver a verte fue como encontrar una canción que creía olvidada. Y la cantamos de nuevo, sin desafinar."
   },
   {
-    foto: "fotos/Imagen4.jpg",
+    foto: "Fotos/Imagen4.jpg",
     mensaje: "Nuestro paseo en bici. No era la bici, ni el paisaje, ni el viento. Eras tú, pedaleando a mi lado, haciéndome creer que todo era posible."
   },
   {
-    foto: "fotos/Imagen5.png",
+    foto: "Fotos/Imagen5.png",
     mensaje: "La feria. Las luces giraban, la música sonaba, el mundo era un carrusel. Y tú, a mi lado, eres la única atracción que no quiero que termine nunca."
   }
 ];
@@ -357,10 +424,43 @@ function init() {
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('keyup', onKeyUp);
 
+  // Controles táctiles
+  setupTouchControls();
+
   initParticles();
   state = 'instructions';
   document.getElementById('overlay-instructions').classList.remove('hidden');
   if (!animationId) animationId = requestAnimationFrame(gameLoop);
+}
+
+// ======================== CONTROLES TÁCTILES ========================
+function setupTouchControls() {
+  const touchControls = document.getElementById('touch-controls');
+  // Mostrar siempre los controles táctiles si el dispositivo es táctil o pantalla pequeña
+  const isTouch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0 || window.innerWidth <= 900;
+  if (isTouch) {
+    touchControls.classList.add('visible');
+  }
+
+  const buttons = document.querySelectorAll('.dpad-btn');
+  buttons.forEach(btn => {
+    const dir = btn.dataset.dir;
+    const setPressed = (pressed) => {
+      btn.classList.toggle('pressed', pressed);
+      if (dir === 'up') keys['arrowup'] = pressed;
+      if (dir === 'down') keys['arrowdown'] = pressed;
+      if (dir === 'left') keys['arrowleft'] = pressed;
+      if (dir === 'right') keys['arrowright'] = pressed;
+    };
+    // Touch events
+    btn.addEventListener('touchstart', (e) => { e.preventDefault(); setPressed(true); }, { passive: false });
+    btn.addEventListener('touchend', (e) => { e.preventDefault(); setPressed(false); }, { passive: false });
+    btn.addEventListener('touchcancel', (e) => { e.preventDefault(); setPressed(false); }, { passive: false });
+    // Mouse events (para probar en PC con ratón)
+    btn.addEventListener('mousedown', (e) => { e.preventDefault(); setPressed(true); });
+    btn.addEventListener('mouseup', (e) => { e.preventDefault(); setPressed(false); });
+    btn.addEventListener('mouseleave', (e) => { setPressed(false); });
+  });
 }
 
 // ======================== PARTÍCULAS ========================
@@ -680,7 +780,7 @@ function showPhotoOverlay() {
   document.getElementById('overlay-photo').classList.remove('hidden');
 }
 
-// ======================== PANTALLA FINAL CON ESCENA ========================
+// ======================== PANTALLA FINAL ========================
 function showFinalScreen() {
   state = 'final';
   const finalMsgEl = document.getElementById('final-message');
@@ -715,7 +815,7 @@ function animateFinalScene() {
   finalAnimationId = requestAnimationFrame(animateFinalScene);
 }
 
-// ======================== DIBUJO DE LA ESCENA FINAL ========================
+// ======================== ESCENA FINAL ========================
 function drawFinalScene() {
   if (!finalCtx) return;
   const W = 600, H = 360;
@@ -778,7 +878,6 @@ function drawFinalScene() {
   drawTatianaFinal(finalCtx, tatianaX, groundY);
   drawAmadoFinal(finalCtx, amadoX, groundY);
 
-  // TEXTO "Tatiana & Manuel" en vez de corazón
   if (progress >= 1) {
     finalCtx.save();
     finalCtx.globalAlpha = 0.95;
@@ -792,7 +891,6 @@ function drawFinalScene() {
   }
 }
 
-// Dibuja un corazón con path
 function drawHeart(c, x, y, size) {
   c.beginPath();
   c.moveTo(x, y + size * 0.3);
@@ -803,12 +901,11 @@ function drawHeart(c, x, y, size) {
   c.fill();
 }
 
-// ======================== TATIANA VERSIÓN FINAL (VESTIDO AZUL, SONRISA, SIN ANTIFAZ) ========================
+// ======================== TATIANA FINAL ========================
 function drawTatianaFinal(c, x, y) {
   c.save();
   c.translate(x, y);
 
-  // Sombra en el suelo
   c.save();
   c.globalAlpha = 0.35;
   c.fillStyle = '#000';
@@ -817,11 +914,9 @@ function drawTatianaFinal(c, x, y) {
   c.fill();
   c.restore();
 
-  // Halo suave (solo alrededor, no detrás)
   c.shadowColor = 'rgba(150, 180, 255, 0.25)';
   c.shadowBlur = 8;
 
-  // ---- CABELLO LARGO (detrás del cuerpo, sin exceso) ----
   c.fillStyle = '#0a0a0f';
   c.beginPath();
   c.moveTo(-9, -55);
@@ -836,12 +931,10 @@ function drawTatianaFinal(c, x, y) {
   c.quadraticCurveTo(0, -60, -9, -55);
   c.fill();
 
-  // ---- PIERNAS ----
   c.fillStyle = '#e8c4a8';
   c.beginPath(); c.ellipse(-4, 2, 3, 9, 0, 0, Math.PI * 2); c.fill();
   c.beginPath(); c.ellipse(4, 2, 3, 9, 0, 0, Math.PI * 2); c.fill();
 
-  // ---- VESTIDO AZUL ----
   c.fillStyle = '#3a6ec8';
   c.beginPath();
   c.moveTo(-8, -22);
@@ -876,13 +969,11 @@ function drawTatianaFinal(c, x, y) {
   c.quadraticCurveTo(0, -38, -4, -40);
   c.fill();
 
-  // ---- CUELLO ----
   c.fillStyle = '#e8c4a8';
   c.beginPath();
   c.rect(-3, -46, 6, 6);
   c.fill();
 
-  // ---- BRAZOS ----
   c.fillStyle = '#e8c4a8';
   c.beginPath();
   c.ellipse(-11, -30, 3, 9, -0.25, 0, Math.PI * 2);
@@ -899,29 +990,24 @@ function drawTatianaFinal(c, x, y) {
   c.ellipse(9, -38, 4, 5, 0.25, 0, Math.PI * 2);
   c.fill();
 
-  // ---- CABEZA ----
   c.fillStyle = '#f0d4bc';
   c.beginPath();
   c.arc(0, -54, 10, 0, Math.PI * 2);
   c.fill();
 
-  // ---- PELO FRONTAL (flequillo abierto, sin antifaz) ----
   c.fillStyle = '#0a0a0f';
   c.beginPath();
   c.moveTo(-10, -56);
   c.quadraticCurveTo(-6, -64, 0, -64);
   c.quadraticCurveTo(6, -64, 10, -56);
-  // Lado derecho del flequillo (más corto, abierto)
   c.quadraticCurveTo(7, -54, 8, -50);
   c.quadraticCurveTo(6, -52, 4, -54);
   c.quadraticCurveTo(2, -55, 0, -55);
-  // Lado izquierdo (abierto)
   c.quadraticCurveTo(-2, -55, -4, -54);
   c.quadraticCurveTo(-6, -52, -8, -50);
   c.quadraticCurveTo(-7, -54, -10, -56);
   c.fill();
 
-  // Mechones laterales finos
   c.fillStyle = '#0a0a0f';
   c.beginPath();
   c.moveTo(-10, -54);
@@ -936,7 +1022,6 @@ function drawTatianaFinal(c, x, y) {
   c.quadraticCurveTo(9, -48, 8, -52);
   c.fill();
 
-  // ---- OJOS (pequeños, naturales, sin antifaz) ----
   c.fillStyle = '#2a1a1a';
   c.beginPath(); c.arc(-3.5, -54, 1.3, 0, Math.PI * 2); c.fill();
   c.beginPath(); c.arc(3.5, -54, 1.3, 0, Math.PI * 2); c.fill();
@@ -945,7 +1030,6 @@ function drawTatianaFinal(c, x, y) {
   c.beginPath(); c.arc(-3, -54.5, 0.5, 0, Math.PI * 2); c.fill();
   c.beginPath(); c.arc(4, -54.5, 0.5, 0, Math.PI * 2); c.fill();
 
-  // ---- SONRISA ----
   c.strokeStyle = '#a83a4a';
   c.lineWidth = 1.5;
   c.beginPath();
@@ -953,7 +1037,6 @@ function drawTatianaFinal(c, x, y) {
   c.quadraticCurveTo(0, -46.5, 3, -49);
   c.stroke();
 
-  // Mejillas rosadas
   c.fillStyle = 'rgba(255, 150, 170, 0.35)';
   c.beginPath(); c.arc(-5, -50, 2, 0, Math.PI * 2); c.fill();
   c.beginPath(); c.arc(5, -50, 2, 0, Math.PI * 2); c.fill();
@@ -961,12 +1044,11 @@ function drawTatianaFinal(c, x, y) {
   c.restore();
 }
 
-// ======================== MANUEL (HOMBROS ERGUIDOS, SILUETA MASCULINA) ========================
+// ======================== MANUEL FINAL ========================
 function drawAmadoFinal(c, x, y) {
   c.save();
   c.translate(x, y);
 
-  // Sombra en el suelo
   c.save();
   c.globalAlpha = 0.35;
   c.fillStyle = '#000';
@@ -978,7 +1060,6 @@ function drawAmadoFinal(c, x, y) {
   c.shadowColor = 'rgba(150, 180, 255, 0.25)';
   c.shadowBlur = 8;
 
-  // ---- CABELLO CORTO (detrás) ----
   c.fillStyle = '#0a0a0f';
   c.beginPath();
   c.moveTo(-9, -58);
@@ -990,15 +1071,12 @@ function drawAmadoFinal(c, x, y) {
   c.quadraticCurveTo(0, -62, -9, -58);
   c.fill();
 
-  // ---- PIERNAS ----
   c.fillStyle = '#1a1a2e';
   c.beginPath(); c.ellipse(-4, 2, 3.5, 9, 0, 0, Math.PI * 2); c.fill();
   c.beginPath(); c.ellipse(4, 2, 3.5, 9, 0, 0, Math.PI * 2); c.fill();
 
-  // ---- PANTALÓN / CUERPO (hombros erguidos, más ancho arriba) ----
   c.fillStyle = '#1a1a2e';
   c.beginPath();
-  // Hombros anchos y erguidos
   c.moveTo(-11, -42);
   c.quadraticCurveTo(-12, -30, -11, -18);
   c.quadraticCurveTo(-10, -8, -9, 0);
@@ -1009,7 +1087,6 @@ function drawAmadoFinal(c, x, y) {
   c.quadraticCurveTo(0, -46, -11, -42);
   c.fill();
 
-  // Camisa (parte superior, hombros anchos)
   c.fillStyle = '#2a3a5a';
   c.beginPath();
   c.moveTo(-11, -42);
@@ -1019,7 +1096,6 @@ function drawAmadoFinal(c, x, y) {
   c.quadraticCurveTo(0, -40, -11, -42);
   c.fill();
 
-  // Cuello de la camisa
   c.fillStyle = '#e8c4a8';
   c.beginPath();
   c.moveTo(-4, -55);
@@ -1028,7 +1104,6 @@ function drawAmadoFinal(c, x, y) {
   c.quadraticCurveTo(0, -53, -4, -55);
   c.fill();
 
-  // ---- BRAZOS (erguidos, no caídos) ----
   c.fillStyle = '#2a3a5a';
   c.beginPath();
   c.ellipse(-14, -36, 3.5, 10, -0.15, 0, Math.PI * 2);
@@ -1037,18 +1112,15 @@ function drawAmadoFinal(c, x, y) {
   c.ellipse(14, -36, 3.5, 10, 0.15, 0, Math.PI * 2);
   c.fill();
 
-  // Manos
   c.fillStyle = '#e8c4a8';
   c.beginPath(); c.arc(-14, -26, 3, 0, Math.PI * 2); c.fill();
   c.beginPath(); c.arc(14, -26, 3, 0, Math.PI * 2); c.fill();
 
-  // ---- CABEZA ----
   c.fillStyle = '#f0d4bc';
   c.beginPath();
   c.arc(0, -58, 10, 0, Math.PI * 2);
   c.fill();
 
-  // ---- PELO FRONTAL (corto, peinado hacia un lado, sin antifaz) ----
   c.fillStyle = '#0a0a0f';
   c.beginPath();
   c.moveTo(-10, -60);
@@ -1060,7 +1132,6 @@ function drawAmadoFinal(c, x, y) {
   c.quadraticCurveTo(-8, -58, -10, -60);
   c.fill();
 
-  // ---- OJOS ----
   c.fillStyle = '#2a1a1a';
   c.beginPath(); c.arc(-3.5, -58, 1.3, 0, Math.PI * 2); c.fill();
   c.beginPath(); c.arc(3.5, -58, 1.3, 0, Math.PI * 2); c.fill();
@@ -1069,7 +1140,6 @@ function drawAmadoFinal(c, x, y) {
   c.beginPath(); c.arc(-3, -58.5, 0.5, 0, Math.PI * 2); c.fill();
   c.beginPath(); c.arc(4, -58.5, 0.5, 0, Math.PI * 2); c.fill();
 
-  // ---- SONRISA ----
   c.strokeStyle = '#a83a4a';
   c.lineWidth = 1.5;
   c.beginPath();
@@ -1080,7 +1150,7 @@ function drawAmadoFinal(c, x, y) {
   c.restore();
 }
 
-// ======================== DIBUJO DE TATIANA (EN JUEGO, SIN SOMBRA DETRÁS) ========================
+// ======================== TATIANA EN JUEGO ========================
 function drawPlayer() {
   const blink = player.invulnTimer > 0 && Math.floor(frameCount / 6) % 2 === 0;
   if (blink) return;
@@ -1088,7 +1158,6 @@ function drawPlayer() {
   ctx.save();
   ctx.translate(player.x, player.y);
 
-  // Sombra en el suelo (pequeña, solo debajo)
   ctx.save();
   ctx.globalAlpha = 0.3;
   ctx.fillStyle = '#000';
@@ -1097,11 +1166,9 @@ function drawPlayer() {
   ctx.fill();
   ctx.restore();
 
-  // Halo sutil de luz (alrededor, no detrás)
   ctx.shadowColor = 'rgba(150, 180, 255, 0.25)';
   ctx.shadowBlur = 8;
 
-  // ---- CABELLO LARGO (detrás del cuerpo, reducido, sin exceso) ----
   ctx.fillStyle = '#0a0a0f';
   ctx.beginPath();
   ctx.moveTo(-8, -16);
@@ -1116,7 +1183,6 @@ function drawPlayer() {
   ctx.quadraticCurveTo(0, -20, -8, -16);
   ctx.fill();
 
-  // ---- PIERNAS ----
   ctx.fillStyle = '#e8c4a8';
   ctx.beginPath();
   ctx.ellipse(-3, 14, 2.5, 6, 0, 0, Math.PI * 2);
@@ -1125,7 +1191,6 @@ function drawPlayer() {
   ctx.ellipse(3, 14, 2.5, 6, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // ---- VESTIDO AZUL ----
   ctx.fillStyle = '#3a6ec8';
   ctx.beginPath();
   ctx.moveTo(-7, -8);
@@ -1153,13 +1218,11 @@ function drawPlayer() {
   ctx.quadraticCurveTo(0, -7, -3, -8);
   ctx.fill();
 
-  // ---- CUELLO ----
   ctx.fillStyle = '#e8c4a8';
   ctx.beginPath();
   ctx.rect(-2.5, -12, 5, 5);
   ctx.fill();
 
-  // ---- BRAZOS ----
   ctx.fillStyle = '#e8c4a8';
   ctx.beginPath();
   ctx.ellipse(-9, 0, 2.5, 7, -0.25, 0, Math.PI * 2);
@@ -1176,13 +1239,11 @@ function drawPlayer() {
   ctx.ellipse(8, -4, 3, 4, 0.25, 0, Math.PI * 2);
   ctx.fill();
 
-  // ---- CABEZA ----
   ctx.fillStyle = '#f0d4bc';
   ctx.beginPath();
   ctx.arc(0, -16, 7.5, 0, Math.PI * 2);
   ctx.fill();
 
-  // ---- PELO FRONTAL (flequillo abierto, sin antifaz) ----
   ctx.fillStyle = '#0a0a0f';
   ctx.beginPath();
   ctx.moveTo(-8, -18);
@@ -1196,7 +1257,6 @@ function drawPlayer() {
   ctx.quadraticCurveTo(-6, -16, -8, -18);
   ctx.fill();
 
-  // Mechones laterales finos
   ctx.fillStyle = '#0a0a0f';
   ctx.beginPath();
   ctx.moveTo(-8, -16);
@@ -1211,7 +1271,6 @@ function drawPlayer() {
   ctx.quadraticCurveTo(7, -12, 6, -14);
   ctx.fill();
 
-  // ---- OJOS (pequeños, naturales) ----
   ctx.fillStyle = '#2a1a1a';
   ctx.beginPath(); ctx.arc(-2.8, -16, 1, 0, Math.PI * 2); ctx.fill();
   ctx.beginPath(); ctx.arc(2.8, -16, 1, 0, Math.PI * 2); ctx.fill();
@@ -1220,7 +1279,6 @@ function drawPlayer() {
   ctx.beginPath(); ctx.arc(-2.5, -16.3, 0.4, 0, Math.PI * 2); ctx.fill();
   ctx.beginPath(); ctx.arc(3.1, -16.3, 0.4, 0, Math.PI * 2); ctx.fill();
 
-  // ---- SONRISA ----
   ctx.strokeStyle = '#a83a4a';
   ctx.lineWidth = 1;
   ctx.beginPath();
@@ -1228,7 +1286,6 @@ function drawPlayer() {
   ctx.quadraticCurveTo(0, -11.5, 2.5, -13);
   ctx.stroke();
 
-  // Mejillas
   ctx.fillStyle = 'rgba(255, 150, 170, 0.35)';
   ctx.beginPath(); ctx.arc(-4, -14, 1.5, 0, Math.PI * 2); ctx.fill();
   ctx.beginPath(); ctx.arc(4, -14, 1.5, 0, Math.PI * 2); ctx.fill();
@@ -1236,7 +1293,7 @@ function drawPlayer() {
   ctx.restore();
 }
 
-// ======================== DIBUJO DE ENEMIGOS ========================
+// ======================== ENEMIGOS ========================
 function drawMonster(mon) {
   ctx.save();
   ctx.translate(mon.x, mon.y);
